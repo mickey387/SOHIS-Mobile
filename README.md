@@ -29,3 +29,10 @@ Stary węzeł: SOHIS-Web (Docker) i test tests/relay-test.mjs.
 - Notatka do PC: ręczne przesłanie pierwszych 300 znaków odpowiedzi. Nie jest to pełna automatyczna synchronizacja pamięci.
 - iOS nie ma dostępu do powiadomień innych aplikacji ani wszystkich plików. Android nadal wymaga świadomego zezwolenia na przekazywanie nazw aplikacji.
 - IPA wymaga podpisania przez użytkownika; nie jest opublikowana w App Store. APK testowy wymaga zgodności klucza z wcześniejszą instalacją.
+
+## 0.23.0 – Intelligence & Control (test)
+- Android i iPhone: podgląd głównego ekranu PC odświeżany co 3 sekundy, pojedyncze kliknięcia po osobnej zgodzie właściciela, pobieranie plików z jawnie udostępnionego folderu do 256 MiB.
+- Windows: Konta → Telefon → Pokaż połączone urządzenia → Udostępnij ekran i pliki na 5 minut. Wybierz urządzenie, opcjonalnie zezwól na kliknięcia, rozpocznij sesję. Zamknięcie okna kończy dostęp. Sesja nie przetrwa restartu. Nie udostępniaj podczas wyświetlania danych wrażliwych.
+- Dostęp bez Raspberry Pi, przez dotychczasowe szyfrowane połączenie bezpośrednie. Inne urządzenia nie otrzymują dostępu.
+- Historia rozmowy mobilnej (pytania i odpowiedzi) w telefonie; w Windows dotychczasowa historia rozmów pozwala odnaleźć sesję mobilną. Nie ma jeszcze pełnej synchronizacji wszystkich rozmów, automatyzacji i transmisji wideo z telefonu.
+- IPA nadal wymaga podpisania; wersje testowe wymagają sprawdzenia na urządzeniach.

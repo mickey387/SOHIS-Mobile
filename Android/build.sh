@@ -21,5 +21,5 @@ else
   export KS_PASS=sohis-test-2020; export KEY_PASS="$KS_PASS"
   [[ -f "$ks" ]] || keytool -genkeypair -keystore "$ks" -storepass "$KS_PASS" -keypass "$KEY_PASS" -alias "$alias" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=SOHIS Test"
 fi
-"$tools/apksigner" sign --ks "$ks" --ks-key-alias "$alias" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out build/SOHIS-Mobile-0.22.0-TEST.apk build/aligned.apk
-"$tools/apksigner" verify --verbose build/SOHIS-Mobile-0.22.0-TEST.apk
+"$tools/apksigner" sign --ks "$ks" --ks-key-alias "$alias" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out build/SOHIS-Mobile-0.23.0-TEST.apk build/aligned.apk
+"$tools/apksigner" verify --verbose build/SOHIS-Mobile-0.23.0-TEST.apk
