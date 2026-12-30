@@ -1,0 +1,52 @@
+name: SOHIS Mobile - kompilacja
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node src/tests/relay-test.mjs
+  iphone:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
+      - name: Kompilacja iPhone
+        working-directory: src/SOHIS-iOS
+        run: xcodebuild -project SOHISMobile.xcodeproj -scheme SOHISMobile -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Pakiet IPA do podpisania
+        working-directory: src/SOHIS-iOS
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SOHISMobile.app Payload/
+          zip -qr SOHIS-Mobile-0.20.0-UNSIGNED.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOHIS-iPhone-0.20.0-UNSIGNED
+          path: src/SOHIS-iOS/SOHIS-Mobile-0.20.0-UNSIGNED.ipa
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Kompilacja Android
+        working-directory: src/Android
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOHIS-Android-0.20.0-TEST
+          path: src/Android/build/SOHIS-Mobile-0.20.0-TEST.apk
