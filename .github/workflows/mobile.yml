@@ -10,21 +10,53 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node src/tests/relay-test.mjs
+      - run: node tests/relay-test.mjs
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK
+        run: |
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f -print -quit 2>/dev/null || true)"
+          if [ -z "$manager" ]; then
+            mkdir -p "$sdk/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
+            unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+            mv /tmp/android-tools/cmdline-tools "$sdk/cmdline-tools/latest"
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null || true
+          "$manager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
+      - name: Zbuduj testowy APK
+        working-directory: Android
+        run: bash build.sh
+        env:
+          SOHIS_ANDROID_KEYSTORE_B64: ${{ secrets.SOHIS_ANDROID_KEYSTORE_B64 }}
+          SOHIS_ANDROID_KEYSTORE_PASS: ${{ secrets.SOHIS_ANDROID_KEYSTORE_PASS }}
+          SOHIS_ANDROID_KEY_ALIAS: ${{ secrets.SOHIS_ANDROID_KEY_ALIAS }}
+          SOHIS_ANDROID_KEY_PASS: ${{ secrets.SOHIS_ANDROID_KEY_PASS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOHIS-Android-0.20.0-TEST
+          path: Android/build/SOHIS-Mobile-0.20.0-TEST.apk
   iphone:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
-      - name: Kompilacja iPhone
-        working-directory: src/SOHIS-iOS
+      - name: Kompilacja bez podpisu
+        working-directory: SOHIS-iOS
         run: xcodebuild -project SOHISMobile.xcodeproj -scheme SOHISMobile -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-      - name: Pakiet IPA do podpisania
-        working-directory: src/SOHIS-iOS
+      - name: Pakiet do podpisania (nie jest gotowy do instalacji)
+        working-directory: SOHIS-iOS
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/SOHISMobile.app Payload/
@@ -32,21 +64,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SOHIS-iPhone-0.20.0-UNSIGNED
-          path: src/SOHIS-iOS/SOHIS-Mobile-0.20.0-UNSIGNED.ipa
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: unzip -q SOHIS-Mobile-0.20.0-Android-iPhone-PiNAS-source.zip -d src
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Kompilacja Android
-        working-directory: src/Android
-        run: bash build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOHIS-Android-0.20.0-TEST
-          path: src/Android/build/SOHIS-Mobile-0.20.0-TEST.apk
+          path: SOHIS-iOS/SOHIS-Mobile-0.20.0-UNSIGNED.ipa

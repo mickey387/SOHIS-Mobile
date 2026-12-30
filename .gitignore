@@ -1,0 +1,9 @@
+data/
+nas-backup/
+.env
+*.sqlite*
+build/
+DerivedData/
+*.ipa
+*.apk
+*.keystore
