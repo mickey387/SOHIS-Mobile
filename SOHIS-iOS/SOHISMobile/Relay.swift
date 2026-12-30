@@ -6,8 +6,9 @@ import Foundation
 struct Pairing: Codable {
     let base: URL
     let master: Data
+    let pin: String?
     init(link: String) throws {
-        guard var c=URLComponents(string: link.trimmingCharacters(in:.whitespacesAndNewlines)), c.scheme=="https", c.host != nil, c.user==nil, c.password==nil, c.query==nil, c.path=="/" || c.path.isEmpty, let f=c.fragment, f.hasPrefix("k="), let m=Data(base64URL:String(f.dropFirst(2))), m.count==32 else { throw MobileError.invalidLink }
+        guard var c=URLComponents(string: link.trimmingCharacters(in:.whitespacesAndNewlines)), c.scheme=="https", c.host != nil, c.user==nil, c.password==nil, c.query==nil, c.path=="/" || c.path.isEmpty, let f=c.fragment else { throw MobileError.invalidLink }; let parts=f.split(separator:"&",omittingEmptySubsequences:false); guard (1...2).contains(parts.count),parts[0].hasPrefix("k="),let m=Data(base64URL:String(parts[0].dropFirst(2))),m.count==32 else {throw MobileError.invalidLink}; if parts.count==2 {let v=String(parts[1]);guard v.range(of:"^p=[0-9a-f]{64}$",options:.regularExpression) != nil else{throw MobileError.invalidLink};pin=String(v.dropFirst(2))}else{pin=nil}
         c.fragment=nil; c.path=""; guard let u=c.url else {throw MobileError.invalidLink}; base=u; master=m
     }
 }
@@ -54,6 +55,15 @@ struct Envelope: Codable {let seq:Int64;let box:String}
 struct Message: Codable {let kind:String;let text:String?;let task:String?;let at:Int64}
 struct Inbox: Codable {let id:String;let box:String}
 final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let pin:String?
+    init(pin:String?=nil){self.pin=pin}
+    func urlSession(_ session:URLSession,didReceive challenge:URLAuthenticationChallenge,completionHandler:@escaping(URLSession.AuthChallengeDisposition,URLCredential?)->Void){
+        guard let pin=pin,challenge.protectionSpace.authenticationMethod==NSURLAuthenticationMethodServerTrust else{completionHandler(.performDefaultHandling,nil);return}
+        guard let trust=challenge.protectionSpace.serverTrust,let chain=SecTrustCopyCertificateChain(trust) as? [SecCertificate],let leaf=chain.first else{completionHandler(.cancelAuthenticationChallenge,nil);return}
+        let hash=SHA256.hash(data:SecCertificateCopyData(leaf) as Data).map{String(format:"%02x",$0)}.joined()
+        guard hash==pin else{completionHandler(.cancelAuthenticationChallenge,nil);return}
+        completionHandler(.useCredential,URLCredential(trust:trust))
+    }
     func urlSession(_ session:URLSession, task:URLSessionTask, willPerformHTTPRedirection response:HTTPURLResponse, newRequest request:URLRequest, completionHandler:@escaping (URLRequest?)->Void){completionHandler(nil)}
 }
 struct Relay {
@@ -63,7 +73,7 @@ struct Relay {
     var token:String{derive("phone").withUnsafeBytes{Data($0).base64URL}}
     func seal<T:Encodable>(_ item:T,about:String)throws->String{let box=try AES.GCM.seal(JSONEncoder().encode(item),using:derive("box"),authenticating:Data(about.utf8));guard let data=box.combined else{throw MobileError.badResponse};return data.base64URL}
     func unseal<T:Decodable>(_ type:T.Type,box:String,about:String)throws->T{guard let d=Data(base64URL:box) else{throw MobileError.badResponse};let sealed=try AES.GCM.SealedBox(combined:d);return try JSONDecoder().decode(type,from:AES.GCM.open(sealed,using:derive("box"),authenticating:Data(about.utf8)))}
-    func call(_ route:String,method:String="GET",body:Data?=nil)async throws->Data{let u=pairing.base.appendingPathComponent("v1").appendingPathComponent(route);var req=URLRequest(url:u);req.httpMethod=method;req.timeoutInterval=15;req.setValue("Bearer \(token)",forHTTPHeaderField:"Authorization");req.setValue("application/json",forHTTPHeaderField:"Content-Type");req.httpBody=body;let(d,r)=try await Self.http.data(for:req);guard let h=r as? HTTPURLResponse else{throw MobileError.badResponse};if h.statusCode==404 && route=="snapshot"{throw MobileError.noSnapshot};guard (200..<300).contains(h.statusCode)else{throw MobileError.http(h.statusCode)};guard d.count<1_048_576 else{throw MobileError.badResponse};return d}
+    func call(_ route:String,method:String="GET",body:Data?=nil)async throws->Data{let u=pairing.base.appendingPathComponent("v1").appendingPathComponent(route);var req=URLRequest(url:u);req.httpMethod=method;req.timeoutInterval=15;req.setValue("Bearer \(token)",forHTTPHeaderField:"Authorization");req.setValue("application/json",forHTTPHeaderField:"Content-Type");req.httpBody=body;let session=pairing.pin == nil ? Self.http : URLSession(configuration:.ephemeral,delegate:NoRedirect(pin:pairing.pin),delegateQueue:nil);defer{if pairing.pin != nil{session.finishTasksAndInvalidate()}};let(d,r)=try await session.data(for:req);guard let h=r as? HTTPURLResponse else{throw MobileError.badResponse};if h.statusCode==404 && route=="snapshot"{throw MobileError.noSnapshot};guard (200..<300).contains(h.statusCode)else{throw MobileError.http(h.statusCode)};guard d.count<1_048_576 else{throw MobileError.badResponse};return d}
     func snapshot()async throws->Snapshot{let d=try await call("snapshot");let e=try JSONDecoder().decode(Envelope.self,from:d);return try unseal(Snapshot.self,box:e.box,about:"snapshot:\(e.seq)")}
     func send(kind:String,text:String?=nil,task:String?=nil)async throws{let id=UUID().uuidString.lowercased();let message=Message(kind:kind,text:text,task:task,at:Int64(Date().timeIntervalSince1970*1000));let body=Inbox(id:id,box:try seal(message,about:"inbox:"+id));_ = try await call("inbox",method:"POST",body:JSONEncoder().encode(body))}
 }
@@ -72,7 +82,7 @@ struct Relay {
     private var epoch=UUID()
     init(){let saved=UserDefaults.standard.string(forKey:"sohis.active.profile").flatMap{UUID(uuidString:$0)};if let selected=profiles.first(where:{$0.id==saved}) ?? profiles.first {activeID=selected.id;pairing=selected.pairing}}
     func select(_ id:UUID){guard !busy,let selected=profiles.first(where:{$0.id==id})else{return};epoch=UUID();activeID=id;pairing=selected.pairing;snapshot=nil;reachable=false;UserDefaults.standard.set(id.uuidString,forKey:"sohis.active.profile");notice="Przełączono profil. Sprawdzam połączenie…";Task{await refresh()}}
-    var isPaired:Bool{pairing != nil}
+    var isPaired:Bool{pairing != nil}; var direct:Bool{pairing?.pin != nil}
     var age:String{guard let at=snapshot?.at else{return "Brak synchronizacji"};let s=max(0,Int(Date().timeIntervalSince1970-Double(at)/1000));return s<60 ? "\(s) s temu" : "\(s/60) min temu"}
     var fresh:Bool{guard let at=snapshot?.at else{return false};return abs(Date().timeIntervalSince1970-Double(at)/1000)<120}
     func pair(_ link:String,name:String="")async {guard !busy else{return};do{
@@ -82,5 +92,6 @@ struct Relay {
     }catch{notice=error.localizedDescription}}
     func disconnect(){guard !busy,let id=activeID else{return};do{let updated=profiles.filter{$0.id != id};try ProfileVault.save(updated);profiles=updated;epoch=UUID();activeID=nil;pairing=nil;snapshot=nil;reachable=false;UserDefaults.standard.removeObject(forKey:"sohis.active.profile");notice="Rozłączono wybrany profil. Pozostałe profile zachowano.";if let next=updated.first{select(next.id)}}catch{notice=error.localizedDescription}}
     func refresh()async {guard let p=pairing,!busy else{return};let current=epoch;busy=true;defer{busy=false};do{let result=try await Relay(pairing:p).snapshot();guard current==epoch else{return};snapshot=result;reachable=true;notice="Stan odświeżony."}catch{guard current==epoch else{return};reachable=false;notice=error.localizedDescription}}
+    func sendFile(_ url:URL)async {guard let p=pairing,direct,!busy else{return};let access=url.startAccessingSecurityScopedResource();defer{if access{url.stopAccessingSecurityScopedResource()}};busy=true;defer{busy=false};do{let values=try url.resourceValues(forKeys:[.fileSizeKey]);guard let size=values.fileSize,size>0,size<=1_000_000 else{notice="Limit pliku: 1 MB.";return};let data=try Data(contentsOf:url);guard data.count<=1_000_000 else{notice="Limit pliku: 1 MB.";return};try await Relay(pairing:p).send(kind:"file",text:data.base64EncodedString(),task:url.lastPathComponent);notice="Wysłano plik. Czekam na zapis."}catch{notice=error.localizedDescription}}
     func send(_ kind:String,text:String?=nil,task:String?=nil)async {guard let p=pairing,!busy else{return};if let text=text, text.isEmpty || text.count>300 {notice="Wpisz od 1 do 300 znaków.";return};let current=epoch;busy=true;defer{busy=false};do{try await Relay(pairing:p).send(kind:kind,text:text,task:task);guard current==epoch else{return};reachable=true;notice="Wysłano do skrzynki. Oczekuje na odbiór przez komputer."}catch{guard current==epoch else{return};notice=error.localizedDescription;reachable=false}}
 }
