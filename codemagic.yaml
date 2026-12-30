@@ -1,0 +1,48 @@
+workflows:
+  ios-unsigned:
+    name: Build Unsigned IPA
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build iOS app (unsigned)
+        script: |
+          cd SOHIS-iOS
+          if ls *.xcworkspace 1> /dev/null 2>&1; then
+            WS=$(ls -d *.xcworkspace | head -n 1)
+            SCHEME=$(xcodebuild -list -workspace "$WS" | awk '/Schemes:/,0' | tail -n +2 | xargs | awk '{print $1}')
+            xcodebuild -workspace "$WS" \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          elif ls *.xcodeproj 1> /dev/null 2>&1; then
+            PROJ=$(ls -d *.xcodeproj | head -n 1)
+            SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/,0' | tail -n +2 | xargs | awk '{print $1}')
+            xcodebuild -project "$PROJ" \
+              -scheme "$SCHEME" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          else
+            echo "Brak .xcworkspace ani .xcodeproj w folderze SOHIS-iOS!"
+            ls -la
+            exit 1
+          fi
+      - name: Package IPA
+        script: |
+          cd SOHIS-iOS
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r ../SOHIS-Mobile.ipa Payload
+    artifacts:
+      - SOHIS-Mobile.ipa
