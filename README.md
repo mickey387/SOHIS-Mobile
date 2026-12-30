@@ -21,3 +21,11 @@ Wbudowany serwer TLS używa lokalnego certyfikatu przypiętego do linku parowani
 ## Kompilacja
 Android SDK 35 / build-tools 35.0.0, JDK 17; Android/build.sh. iOS 17+, projekt Xcode w SOHIS-iOS; IPA z GitHub Actions wymaga podpisania.
 Stary węzeł: SOHIS-Web (Docker) i test tests/relay-test.mjs.
+## 0.22.0 – Inteligencja telefonu (wersja testowa)
+- Android i iOS: ten sam profil bezpośredni Windows przez Wi-Fi albo VPN, bez węzła. Dotychczasowe profile Raspberry Pi/NAS pozostają.
+- Na Windows: „Sohis, sparuj telefon”, wybierz adres Wi-Fi lub VPN. W telefonie dodaj profil i wklej pełny link HTTPS z QR (iPhone także skanuje QR). Klucza nie udostępniaj. Jeżeli połączenie nie działa, zezwól SOHIS na połączenia przychodzące w prywatnej sieci Windows, port TCP 48177. Nie przekierowuj portu na publiczny internet.
+- Wybrane pliki/filmy do 256 MiB: szyfrowane fragmenty przez bezpośredni profil do folderu mobile-files w danych SOHIS. Wymaga Windows 0.22.0.
+- Zakładka Inteligencja: niezależna rozmowa przez OpenAI API (własny klucz, rozliczanie API), wybrane zdjęcia i zrzuty, analiza i TTS. Klucze są przechowywane w systemowym magazynie. iPhone ma lokalny OCR, przypomnienia, kalendarz i skrót otwarcia. Android ma analizę OCR przez API oraz tworzenie wydarzenia w aplikacji kalendarza.
+- Notatka do PC: ręczne przesłanie pierwszych 300 znaków odpowiedzi. Nie jest to pełna automatyczna synchronizacja pamięci.
+- iOS nie ma dostępu do powiadomień innych aplikacji ani wszystkich plików. Android nadal wymaga świadomego zezwolenia na przekazywanie nazw aplikacji.
+- IPA wymaga podpisania przez użytkownika; nie jest opublikowana w App Store. APK testowy wymaga zgodności klucza z wcześniejszą instalacją.
