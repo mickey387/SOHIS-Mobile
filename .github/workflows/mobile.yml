@@ -46,8 +46,8 @@ jobs:
           SOHIS_ANDROID_KEY_PASS: ${{ secrets.SOHIS_ANDROID_KEY_PASS }}
       - uses: actions/upload-artifact@v4
         with:
-          name: SOHIS-Android-0.23.0-TEST
-          path: Android/build/SOHIS-Mobile-0.23.0-TEST.apk
+          name: SOHIS-Android-0.26.0-TEST
+          path: Android/build/SOHIS-Mobile-0.26.0-TEST.apk
   iphone:
     runs-on: macos-15
     steps:
@@ -60,8 +60,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/SOHISMobile.app Payload/
-          zip -qr SOHIS-Mobile-0.23.0-UNSIGNED.ipa Payload
+          zip -qr SOHIS-Mobile-0.26.0-UNSIGNED.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: SOHIS-iPhone-0.23.0-UNSIGNED
-          path: SOHIS-iOS/SOHIS-Mobile-0.23.0-UNSIGNED.ipa
+          name: SOHIS-iPhone-0.26.0-UNSIGNED
+          path: SOHIS-iOS/SOHIS-Mobile-0.26.0-UNSIGNED.ipa

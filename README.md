@@ -36,3 +36,6 @@ Stary węzeł: SOHIS-Web (Docker) i test tests/relay-test.mjs.
 - Dostęp bez Raspberry Pi, przez dotychczasowe szyfrowane połączenie bezpośrednie. Inne urządzenia nie otrzymują dostępu.
 - Historia rozmowy mobilnej (pytania i odpowiedzi) w telefonie; w Windows dotychczasowa historia rozmów pozwala odnaleźć sesję mobilną. Nie ma jeszcze pełnej synchronizacji wszystkich rozmów, automatyzacji i transmisji wideo z telefonu.
 - IPA nadal wymaga podpisania; wersje testowe wymagają sprawdzenia na urządzeniach.
+
+## 0.26.0
+Skrót studia prezentacji Windows przez istniejące bezpośrednie parowanie; podgląd ekranu tylko w autoryzowanej sesji zdalnej. Zachowano pozostałe funkcje. iOS: kompilacja wymaga podpisania na urządzenie.
