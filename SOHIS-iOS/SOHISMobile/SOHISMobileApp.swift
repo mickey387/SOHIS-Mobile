@@ -19,7 +19,7 @@ struct HomeView: View {
         TabView(selection:$tab){
             NavigationStack{ScrollView{VStack(alignment:.leading,spacing:18){hero;statusCard;deviceCard;controls;compose;taskList}.padding(20)}.background(navy).navigationTitle("SOHIS").toolbar{ToolbarItem(placement:.topBarTrailing){Button{Task{await model.refresh()}}label:{Image(systemName:"arrow.clockwise")}.disabled(!model.isPaired||model.busy)}}}.tabItem{Label("Kokpit",systemImage:"circle.hexagongrid.fill")}.tag(0)
             NavigationStack{ScrollView{VStack(alignment:.leading,spacing:12){Text("Rozmowa zsynchronizowana").font(.headline);if let thread=model.snapshot?.conversation{ForEach(Array(thread.reversed().enumerated()),id:\.offset){_,turn in VStack(alignment:.leading){Text(turn.who=="owner" ? "TY":"SOHIS").font(.caption.bold()).foregroundStyle(cyan);Text(turn.text)}.frame(maxWidth:.infinity,alignment:.leading).padding(10)}};Text("Potwierdzenia z komputera").font(.headline);if let h=model.snapshot?.phoneHistory,!h.isEmpty{ForEach(Array(h.enumerated()),id:\.offset){_,line in Text(line).frame(maxWidth:.infinity,alignment:.leading).padding(14).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))}}else{Text("Nie ma jeszcze potwierdzeń.").foregroundStyle(.secondary)}}.padding(20)}.background(navy).navigationTitle("Aktywność")}.tabItem{Label("Historia",systemImage:"clock.arrow.circlepath")}.tag(1)
-            NavigationStack{Form{Section("Połączenie"){ForEach(model.profiles){p in Button{model.select(p.id)}label:{HStack{VStack(alignment:.leading){Text(p.name);Text(p.pairing.base.host ?? "").font(.caption).foregroundStyle(.secondary)};Spacer();if p.id==model.activeID{Image(systemName:"checkmark.circle.fill").foregroundStyle(cyan)}}}.disabled(model.busy)};Text("Połącz bezpośrednio przez Wi-Fi / VPN lub dodaj własny Raspberry Pi / NAS. Każdy profil ma własny klucz.").font(.footnote);Button("Dodaj komputer lub węzeł"){link="";nodeName="";showPair=true}.disabled(model.busy);if DataScannerViewController.isSupported && DataScannerViewController.isAvailable{Button("Skanuj kod QR"){showScanner=true}.disabled(model.busy)};Button("Rozłącz lokalnie",role:.destructive){showDisconnect=true}.disabled(!model.isPaired||model.busy)};Section("Prywatność"){Text("Połączenie HTTPS i szyfrowanie AES-GCM. Klucz w Keychain. Aplikacja nie odczytuje powiadomień innych aplikacji iOS.").font(.footnote)};Section("Wersja"){Text("SOHIS Mobile 0.26.0 · iOS")}}.navigationTitle("Połączenie")}.tabItem{Label("Połączenie",systemImage:"link")}.tag(2)
+            NavigationStack{Form{Section("Połączenie"){ForEach(model.profiles){p in Button{model.select(p.id)}label:{HStack{VStack(alignment:.leading){Text(p.name);Text(p.pairing.base.host ?? "").font(.caption).foregroundStyle(.secondary)};Spacer();if p.id==model.activeID{Image(systemName:"checkmark.circle.fill").foregroundStyle(cyan)}}}.disabled(model.busy)};Text("Połącz bezpośrednio przez Wi-Fi / VPN lub dodaj własny Raspberry Pi / NAS. Każdy profil ma własny klucz.").font(.footnote);Button("Dodaj komputer lub węzeł"){link="";nodeName="";showPair=true}.disabled(model.busy);if DataScannerViewController.isSupported && DataScannerViewController.isAvailable{Button("Skanuj kod QR"){showScanner=true}.disabled(model.busy)};Button("Rozłącz lokalnie",role:.destructive){showDisconnect=true}.disabled(!model.isPaired||model.busy)};Section("Prywatność"){Text("Połączenie HTTPS i szyfrowanie AES-GCM. Klucz w Keychain. Aplikacja nie odczytuje powiadomień innych aplikacji iOS.").font(.footnote)};Section("Wersja"){Text("SOHIS Mobile 0.34.0 · iOS")}}.navigationTitle("Połączenie")}.tabItem{Label("Połączenie",systemImage:"link")}.tag(2)
             NavigationStack{IntelligenceView(model:model).navigationTitle("Inteligencja")}.tabItem{Label("Inteligencja",systemImage:"sparkles")}.tag(3)
             NavigationStack{RemoteDeskView(model:model).navigationTitle("Pulpit zdalny")}.tabItem{Label("Pulpit",systemImage:"desktopcomputer")}.tag(4)
         }.tint(cyan).sheet(isPresented:$showPair){NavigationStack{VStack(alignment:.leading,spacing:18){Text("Wklej pełny link z kodu QR SOHIS. Obsługuje połączenie bezpośrednie i węzeł. Zachowaj link w tajemnicy.");TextField("Nazwa profilu (np. Raspberry Pi / NAS)",text:$nodeName).textInputAutocapitalization(.words).textFieldStyle(.roundedBorder);SecureField("https://…/#k=…",text:$link).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().padding().background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12));Button("Zapisz parowanie"){let x=link;link="";showPair=false;Task{await model.pair(x,name:nodeName)}}.buttonStyle(.borderedProminent).disabled(link.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty);Spacer()}.padding(24).navigationTitle("Parowanie").toolbar{ToolbarItem(placement:.cancellationAction){Button("Anuluj"){link="";showPair=false}}}}}.sheet(isPresented:$showScanner){Scanner{code in showScanner=false;Task{await model.pair(code)}}.ignoresSafeArea()}.confirmationDialog("Rozłączyć ten iPhone?",isPresented:$showDisconnect,titleVisibility:.visible){Button("Rozłącz",role:.destructive){model.disconnect()}}message:{Text("Aby unieważnić klucz także po stronie komputera, rozłącz telefon w SOHIS.")}
@@ -115,7 +115,10 @@ private struct RemoteFile:Decodable,Identifiable{let name:String;let size:Int;va
 private struct RemoteFiles:Decodable{let files:[RemoteFile]}
 private struct RemoteChunk:Decodable{let data:String;let final:Bool;let size:Int}
 private struct RemoteOK:Decodable{let ok:Bool}
+private struct SharedClip: Decodable { let text:String; let ok:Bool }
 struct RemoteDeskView:View {
+ @State private var confirmClip=false
+ @State private var clipStatus=""
  @ObservedObject var model:MobileModel
  @Environment(\.scenePhase) private var phase
  @State private var frame:RemoteFrame?;@State private var image:UIImage?;@State private var status="Włącz dostęp na Windowsie.";@State private var files:[RemoteFile]=[];@State private var selected:RemoteFile?;@State private var downloaded:URL?;@State private var busy=false;@State private var clickPending=false;@State private var clickX=0.0;@State private var clickY=0.0;@State private var clickToken=""
@@ -123,6 +126,16 @@ struct RemoteDeskView:View {
  ScrollView{VStack(alignment:.leading,spacing:16){
   Text("Na Windowsie otwórz Konta → Telefon → Pokaż połączone urządzenia → Udostępnij ekran i pliki. Sesja trwa do 5 minut.").font(.footnote)
   Text(status).foregroundStyle(.secondary)
+  GroupBox("Schowek tekstowy") {
+   VStack(alignment:.leading,spacing:12) {
+    Button("Wyślij tekst ze schowka na komputer"){confirmClip=true}
+    Button("Kopiuj tekst udostępniony na komputerze"){Task{await transferClip(false)}}
+    if !clipStatus.isEmpty {Text(clipStatus).font(.footnote)}
+   }.disabled(busy || !model.direct)
+  }.confirmationDialog("Udostępnić tekst komputerowi? Nie przesyłaj haseł.",isPresented:$confirmClip,titleVisibility:.visible){
+   Button("Wyślij"){Task{await transferClip(true)}}
+   Button("Anuluj",role:.cancel){}
+  }
   if let image,let frame {
    let ratio=CGFloat(frame.width)/CGFloat(max(frame.height,1))
    GeometryReader{geo in Image(uiImage:image).resizable().aspectRatio(contentMode:.fit).frame(width:geo.size.width,height:geo.size.height).contentShape(Rectangle()).gesture(SpatialTapGesture().onEnded{v in guard frame.clicks,!busy else{return};let x=v.location.x/geo.size.width,y=v.location.y/geo.size.height;guard x>=0,x<1,y>=0,y<1 else{return};clickX=x;clickY=y;clickToken=frame.token;clickPending=true})}.aspectRatio(ratio,contentMode:.fit)
@@ -139,6 +152,22 @@ struct RemoteDeskView:View {
  }
  func refresh()async{guard !busy,let p=model.pairing,model.direct else{return};let current=model.activeID;busy=true;defer{busy=false};do{let f=try await Relay(pairing:p).remote(RemoteFrame.self,route:"screen");guard current==model.activeID,!Task.isCancelled,phase == .active,let d=Data(base64Encoded:f.image),let img=UIImage(data:d) else{return};image=img;frame=f;status="Sesja aktywna: \(f.seconds) s"}catch{image=nil;frame=nil;status="Brak dostępu do ekranu. Włącz sesję na Windowsie."}}
  func click()async{guard !busy,let p=model.pairing,model.direct else{return};busy=true;defer{busy=false};do{let data=try JSONSerialization.data(withJSONObject:["x":clickX,"y":clickY]);_ = try await Relay(pairing:p).remote(RemoteOK.self,route:"screen-click",text:String(decoding:data,as:UTF8.self),task:clickToken);image=nil;frame=nil;status="Kliknięto. Odświeżam ekran."}catch{status="Kliknięcie odrzucone. Odśwież ekran."}}
+ @MainActor func transferClip(_ sending:Bool) async {
+  guard !busy,let p=model.pairing,model.direct,phase == .active else{return}
+  let id=model.activeID
+  let value=sending ? (UIPasteboard.general.string ?? "") : ""
+  if sending && (value.isEmpty || value.utf16.count>4096){clipStatus="Wybierz od 1 do 4096 znaków.";return}
+  busy=true
+  defer{busy=false}
+  do{
+   let r=try await Relay(pairing:p).remote(SharedClip.self,route:"clip",text:value)
+   guard model.activeID==id,phase == .active,r.ok else{return}
+   if sending {clipStatus="Tekst gotowy do odebrania w SOHIS na Windows.";return}
+   if r.text.isEmpty {clipStatus="Najpierw wyślij tekst z okna udostępniania na Windows.";return}
+   UIPasteboard.general.setItems([["public.utf8-plain-text":r.text]],options:[.localOnly:true])
+   clipStatus="Skopiowano tekst z komputera."
+  }catch{clipStatus="Sprawdź sesję i wersję SOHIS na Windowsie (0.34 lub nowsza)."}
+ }
  func loadFiles()async{guard !busy,let p=model.pairing,model.direct else{return};busy=true;defer{busy=false};do{let r=try await Relay(pairing:p).remote(RemoteFiles.self,route:"shared");files=r.files;status=files.isEmpty ? "Folder udostępniania jest pusty.":"Załadowano listę plików."}catch{files=[];status="Brak zgody na dostęp do plików."}}
  func download(_ f:RemoteFile)async {guard !busy,let p=model.pairing,model.direct else{return};busy=true;defer{busy=false};downloaded=nil;let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString);let url=dir.appendingPathComponent((f.name as NSString).lastPathComponent);do{try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true);guard FileManager.default.createFile(atPath:url.path,contents:nil) else{throw MobileError.badResponse};let handle=try FileHandle(forWritingTo:url);defer{try? handle.close()};var offset=0;let relay=Relay(pairing:p);while true{try Task.checkCancellation();let r=try await relay.remote(RemoteChunk.self,route:"shared-chunk",text:String(offset),task:f.name);guard r.size==f.size,let d=Data(base64Encoded:r.data),offset+d.count<=f.size,!d.isEmpty || r.final else{throw MobileError.badResponse};try handle.write(contentsOf:d);offset+=d.count;status="Pobrano \(offset/1024) KiB";if r.final{break}};guard offset==f.size else{throw MobileError.badResponse};downloaded=url;status="Plik gotowy do zapisania."}catch{try? FileManager.default.removeItem(at:dir);status="Pobieranie przerwane."}}
 }

@@ -1,7 +1,14 @@
-# SOHIS Mobile 0.21.0 – Mobile Control
+# SOHIS Mobile 0.34.0 – wersja testowa
+
+## Wymiana tekstu z Windows
+Połącz telefon bezpośrednio przez Wi-Fi lub VPN. W SOHIS 0.34 na Windowsie wybierz Konta → Telefon → Pokaż połączone urządzenia → Udostępnij ekran i pliki. Uwaga, na pięć minut telefon otrzyma również dostęp do ekranu i folderu udostępniania. Kliknięcia wymagają dodatkowej zgody. Zamknięcie okna kończy sesję.
+
+W zakładce Pulpit na telefonie lub w oknie udostępniania na Windowsie wybierz wysyłanie tekstu. Po drugiej stronie użyj przycisku kopiowania. Limit wynosi 4096 znaków. SOHIS nie obserwuje schowka w tle. Nie przesyłaj haseł. Tekst jest dostępny wyłącznie w bieżącej sesji.
+
+Wersja iOS z kompilacji GitHub wymaga podpisania przez Apple. Testowe pakiety Androida z różnych kompilacji mogą mieć różne klucze podpisu. Przed aktualizacją zachowaj działającą instalację i dane.
 
 ## Bezpośrednie połączenie z Windows
-1. Zainstaluj SOHIS Windows 0.21.0. Powiedz „SOHIS, sparuj telefon”.
+1. Zainstaluj SOHIS Windows 0.34.0. Powiedz „SOHIS, sparuj telefon”.
 2. Wybierz adres IPv4 laptopa: Wi-Fi w domu albo Tailscale, jeżeli chcesz korzystać poza domem. Wpisz nazwę telefonu. Generuj QR.
 3. Na iPhonie zeskanuj QR w aplikacji, na Androidzie wklej pełny tajny link. Link zawiera klucz i odcisk certyfikatu TLS. Nie udostępniaj go.
 4. Jeśli Zapora Windows zapyta o SOHIS, zezwól tylko w zaufanej sieci. Port TCP 48177. Nie przekierowuj go publicznie na routerze.
